@@ -1,0 +1,137 @@
+
+local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
+
+local rs = game:GetService("ReplicatedStorage")
+local ws = game:GetService("Workspace")
+local run = game:GetService("RunService")
+local lighting = game:GetService("Lighting")
+local vim = game:GetService("VirtualInputManager")
+local plrs = game:GetService("Players")
+local plr = plrs.LocalPlayer
+
+local net = require(rs.Client.Net.Combat)
+local matchNet = require(rs.Client.Net.Match)
+local miscNet = require(rs.Client.Net.Misc)
+
+local dodgeOn = false
+local afkOn = false
+local blurOn = false
+local shakeOn = false
+
+local secret, marker
+
+local win = Rayfield:CreateWindow({
+    Name = "Skiihub",
+    LoadingTitle = "Skiihub",
+    LoadingSubtitle = "Made by Hippo :D",
+    Theme = "Default",
+    DisableRayfieldPrompts = false,
+    DisableBuildWarnings = false,
+    ConfigurationSaving = {
+        Enabled = true,
+        FolderName = "Skiihub",
+        FileName = "Config"
+    },
+    Discord = { Enabled = false },
+    KeySystem = false
+})
+
+local mainTab = win:CreateTab("Main", 4483362458)
+local miscTab = win:CreateTab("Misc", 4483362458)
+local settingsTab = win:CreateTab("Settings", 4483362458)
+
+mainTab:CreateSection("Combat")
+
+mainTab:CreateToggle({
+    Name = "Auto Dodge",
+    CurrentValue = false,
+    Flag = "autoDodge",
+    Callback = function(v) dodgeOn = v end
+})
+
+miscTab:CreateSection("Quality of Life")
+
+miscTab:CreateToggle({
+    Name = "Anti AFK",
+    CurrentValue = false,
+    Flag = "antiAfk",
+    Callback = function(v) afkOn = v end
+})
+
+miscTab:CreateToggle({
+    Name = "No Blur",
+    CurrentValue = false,
+    Flag = "noBlur",
+    Callback = function(v) blurOn = v end
+})
+
+miscTab:CreateToggle({
+    Name = "No Screenshake",
+    CurrentValue = false,
+    Flag = "noShake",
+    Callback = function(v) shakeOn = v end
+})
+
+settingsTab:CreateSection("Configuration")
+settingsTab:CreateButton({
+    Name = "Save Config",
+    Callback = function()
+        Rayfield:SaveConfiguration()
+    end
+})
+settingsTab:CreateButton({
+    Name = "Load Config",
+    Callback = function()
+        Rayfield:LoadConfiguration()
+    end
+})
+
+matchNet.Match.On(function(d)
+    if d.combatSecret then
+        secret = d.combatSecret
+        marker = d.attackMarker
+    elseif not d.state then
+        secret = nil
+        marker = nil
+    end
+end)
+
+net.CombatVFX.On(function(d)
+    if not dodgeOn or not secret or not marker then return end
+    if d.actionCode ~= bit32.bxor(secret, marker) then return end
+    task.spawn(function()
+        net.Dodge.Fire({ timer = ws:GetServerTimeNow() })
+    end)
+end)
+
+task.spawn(function()
+    while task.wait(60) do
+        if afkOn then
+            vim:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
+            task.wait(0.1)
+            vim:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+        end
+    end
+end)
+
+run.Heartbeat:Connect(function()
+    if blurOn then
+        local blur = lighting:FindFirstChild("HealthBlur")
+        if blur and blur.Size > 0 then
+            blur.Size = 0
+        end
+    end
+
+    if shakeOn then
+        local cam = ws.CurrentCamera
+        if cam then
+            local cf = cam.CFrame
+            local _, _, roll = cf:ToEulerAnglesYXZ()
+            if math.abs(roll) > 0.001 then
+                cam.CFrame = CFrame.new(cf.Position) * CFrame.fromEulerAnglesYXZ(select(1, cf:ToEulerAnglesYXZ()), select(2, cf:ToEulerAnglesYXZ()), 0)
+            end
+        end
+    end
+end)
+
+Rayfield:LoadConfiguration()
